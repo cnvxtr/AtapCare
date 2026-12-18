@@ -19,6 +19,7 @@ interface SchedulePickerProps {
   onDate: (iso: string) => void
   onTime: (t: string) => void
   onConfirm: () => void
+  allowPast?: boolean
 }
 
 const ITEM_H = 32
@@ -99,7 +100,7 @@ function WheelColumn({
   )
 }
 
-export default function SchedulePicker({ date, time, onDate, onTime, onConfirm }: SchedulePickerProps) {
+export default function SchedulePicker({ date, time, onDate, onTime, onConfirm, allowPast = false }: SchedulePickerProps) {
   const selected = date ? new Date(`${date}T00:00:00`) : undefined
   const [pHour, pMin] = time ? time.split(":") : ["", ""]
   const hourDone = !!pHour
@@ -123,7 +124,7 @@ export default function SchedulePicker({ date, time, onDate, onTime, onConfirm }
           selected={selected}
           onSelect={(d) => onDate(d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : "")}
           defaultMonth={selected}
-          disabled={(d) => d.getTime() < todayStart.getTime()}
+          disabled={allowPast ? undefined : (d) => d.getTime() < todayStart.getTime()}
           showOutsideDays={false}
           formatters={{
             formatWeekdayName: (d) => WEEKDAYS[d.getDay()],

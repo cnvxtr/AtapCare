@@ -215,12 +215,13 @@ export default function PMDashboard() {
                     status={selectedTicket.status}
                     priority={selectedTicket.priority}
                     createdAt={selectedTicket.createdAt}
+                    complaintAt={parseDescription(selectedTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={selectedTicket.activities}
                     footer={
                         <>
-                            {selectedTicket.status === 'UNASSIGNED' && (
+                            {(selectedTicket.status === 'UNASSIGNED' || selectedTicket.status === 'PENDING') && (
                                 <button onClick={() => { setSelectedTicket(null); navigate('/command-center') }} className="w-full py-2.5 bg-foreground text-primary-foreground rounded-md font-bold">Tugaskan di Command Center</button>
                             )}
                             {(selectedTicket.status === 'SCHEDULED' || selectedTicket.status === 'EN_ROUTE') && (

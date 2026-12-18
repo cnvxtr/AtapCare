@@ -123,10 +123,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [])
 
     const login = async (username: string, password: string) => {
-        const invoke = await supabase.functions.invoke<{ email?: string }>('login-email', {
+        const invoke = await supabase.functions.invoke<{ email?: string; error?: string }>('login-email', {
             body: { identifier: username, password },
         })
-        const userEmail = invoke.data?.email || null
+        let body = invoke.data as { email?: string; error?: string } | null
+        if (!body && invoke.error) {
+            try {
+                const ctx = (invoke.error as { context?: Response }).context
+                if (ctx && typeof (ctx as Response).json === 'function') body = await (ctx as Response).clone().json()
+            } catch { /* ignore */ }
+        }
+        if (body?.error === 'too_many_attempts') {
+            return { error: 'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.' }
+        }
+        const userEmail = body?.email || null
 
         if (!userEmail) {
             return { error: 'Nama pengguna atau kata sandi salah.' }

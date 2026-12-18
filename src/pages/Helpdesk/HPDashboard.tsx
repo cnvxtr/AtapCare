@@ -219,6 +219,7 @@ export default function HPDashboard() {
                     status={selectedTicket.status}
                     priority={selectedTicket.priority}
                     createdAt={selectedTicket.createdAt}
+                    complaintAt={parseDescription(selectedTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={selectedTicket.activities}

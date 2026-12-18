@@ -9,7 +9,7 @@ import Logo from '../Logo'
 import {
   LayoutDashboard, Inbox, ClipboardList,
   ChevronRight, Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen,
-  Users, Building2, FileBarChart2, Sun, Moon, Check, Star
+  Users, Building2, FileBarChart2, Sun, Moon, Check, Star, Archive
 } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '../../components/ui/tooltip'
 import {
@@ -47,6 +47,7 @@ const menuItems = (role?: string) =>
         { icon: Users, label: 'Manajemen Pengguna', path: '/admin/users' },
         { icon: Building2, label: 'Data Induk', path: '/admin/master-data' },
         { icon: FileBarChart2, label: 'Laporan', path: '/admin/reports' },
+        { icon: Archive, label: 'Arsip', path: '/arsip' },
         { icon: Star, label: 'Penilaian Helpdesk', path: '/admin/ratings' },
       ]
     : role === 'customer'
@@ -59,11 +60,13 @@ const menuItems = (role?: string) =>
           { icon: LayoutDashboard, label: 'Dashboard', path: '/executive' },
           { icon: Inbox, label: 'Tiket', path: '/executive/inbox' },
           { icon: FileBarChart2, label: 'Laporan', path: '/executive/reports' },
+          { icon: Archive, label: 'Arsip', path: '/arsip' },
         ]
       : [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: Inbox, label: 'Tiket', path: '/inbox' },
         { icon: FileBarChart2, label: 'Laporan', path: '/reports' },
+        { icon: Archive, label: 'Arsip', path: '/arsip' },
       ]
 
 export default function MainLayout() {

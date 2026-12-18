@@ -28,6 +28,7 @@ interface TicketDrawerProps {
     status: string
     priority?: string
     createdAt: string
+    complaintAt?: string
     activeTab: DrawerTab
     onTabChange: (t: DrawerTab) => void
     activities?: { timestamp: string; user: string; action: string; details?: string }[]
@@ -36,7 +37,7 @@ interface TicketDrawerProps {
     duplicateCode?: string
 }
 
-export default function TicketDrawer({ onClose, code, status, priority, createdAt, activeTab, onTabChange, activities, footer, children, duplicateCode }: TicketDrawerProps) {
+export default function TicketDrawer({ onClose, code, status, priority, createdAt, complaintAt, activeTab, onTabChange, activities, footer, children, duplicateCode }: TicketDrawerProps) {
     const isMobile = useIsMobile()
     const [gps, setGps] = useState<GpsPoint[]>([])
     const navigate = useNavigate()
@@ -103,15 +104,28 @@ export default function TicketDrawer({ onClose, code, status, priority, createdA
                             <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                                 Dibuat: {formatWIB(createdAt)}
                             </p>
+                            {complaintAt && (
+                                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                                    Keluhan: {formatComplaint(complaintAt)}
+                                </p>
+                            )}
                             {resolvedAt && (
                                 <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                                     Selesai: {formatWIB(resolvedAt)}
                                 </p>
                             )}
-                            <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-                                Durasi: {formatDuration(createdAt, durationEnd)}
-                            </p>
+                            {isMobile && (
+                                <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                                    Durasi: {formatDuration(createdAt, durationEnd)}
+                                </p>
+                            )}
                         </div>
+                        {!isMobile && (
+                            <div className="self-end shrink-0 text-right">
+                                <p className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground">Durasi</p>
+                                <p className="font-mono text-[11px] font-semibold text-foreground">{formatDuration(createdAt, durationEnd)}</p>
+                            </div>
+                        )}
                         <div className="shrink-0">
                             <button onClick={close} className="p-1.5 bg-foreground text-background rounded-[5px] hover:opacity-80 transition-opacity" aria-label="Tutup">
                                 <X className="w-4 h-4" />
@@ -364,17 +378,19 @@ function sanitizeTimeline(action: string, details?: string, includeSupport?: boo
     return { action: a, details: d }
 }
 
-export function parseDescription(desc?: string): { jabatan?: string; waPelapor?: string; hasJabatan: boolean; deskripsi: string } {
+export function parseDescription(desc?: string): { jabatan?: string; waPelapor?: string; waktuKeluhan?: string; hasJabatan: boolean; deskripsi: string } {
     if (!desc) return { hasJabatan: false, deskripsi: '-' }
     const hasJabatan = /^Jabatan:/m.test(desc)
     const jabatan = desc.match(/^Jabatan:[ \t]*(\S[^\n]*)/m)?.[1]?.trim()
     const waPelapor = desc.match(/^WA Pelapor:[ \t]*(\S[^\n]*)/m)?.[1]?.trim()
+    const waktuKeluhan = desc.match(/^Waktu Keluhan:[ \t]*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/m)?.[1]
     const deskripsi = desc
+        .replace(/^Waktu Keluhan:[^\n]*\n?/m, '')
         .replace(/^Jabatan:[^\n]*\n?/m, '')
         .replace(/^WA Pelapor:[^\n]*\n?/m, '')
         .replace(/^\n+/, '')
         .trim() || '-'
-    return { jabatan, waPelapor, hasJabatan, deskripsi }
+    return { jabatan, waPelapor, waktuKeluhan, hasJabatan, deskripsi }
 }
 
 export function formatWIB(iso: string): string {
@@ -383,6 +399,15 @@ export function formatWIB(iso: string): string {
         hour: '2-digit', minute: '2-digit',
         timeZone: 'Asia/Jakarta',
     }).format(new Date(iso)) + ' WIB'
+}
+
+function formatComplaint(waktu: string): string {
+    const d = new Date(waktu.replace(' ', 'T'))
+    if (Number.isNaN(d.getTime())) return waktu
+    return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit',
+    }).format(d) + ' WIB'
 }
 
 export function isScheduleOvertime(jadwal?: string): boolean {

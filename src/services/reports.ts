@@ -4,6 +4,8 @@ import { formatDuration } from "@/lib/utils";
 export interface ReportFilters {
   from?: string;
   to?: string;
+  closedFrom?: string;
+  closedTo?: string;
   company?: string[];
   site?: string[];
   unit?: string[];
@@ -120,6 +122,8 @@ async function buildTicketQuery(filters: ReportFilters) {
     .order("created_at", { ascending: false });
   if (filters.from) q = q.gte("created_at", dayStart(filters.from));
   if (filters.to) q = q.lte("created_at", dayEnd(filters.to));
+  if (filters.closedFrom) q = q.gte("closed_at", dayStart(filters.closedFrom));
+  if (filters.closedTo) q = q.lte("closed_at", dayEnd(filters.closedTo));
   if (filters.status?.length) q = q.in("status", filters.status);
   if (filters.priority?.length) q = q.in("priority", filters.priority);
   if (filters.company?.length) q = q.in("company", filters.company);

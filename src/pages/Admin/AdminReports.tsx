@@ -4,25 +4,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { selectTriggerFilter, selectTriggerFilterSm } from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Badge as ColorBadge } from "@/components/Badge";
 import { STATUS_LABELS } from "@/components/Badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { FileSpreadsheet, Loader2, Search, Download, FileText, ChevronLeft, ChevronRight } from "lucide-react";
+import { FileSpreadsheet, Loader2, Search, Download, FileText } from "lucide-react";
+import ReportTable from "@/components/ReportTable";
 import MultiSelectFilter from "@/components/MultiSelectFilter";
 import DateRangePicker from "@/components/DateRangePicker";
 import { isNativePlatform } from "@/lib/platform";
 import { useIsMobile } from "@/lib/platform";
-import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, type DrawerTab } from "@/components/TicketDrawer";
+import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, parseDescription, type DrawerTab } from "@/components/TicketDrawer";
 import { useTickets } from "@/context/TicketContext";
 import { notifyTicketCode } from "@/services/notifications";
 import {
@@ -99,8 +90,6 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
   const [loadedKeys, setLoadedKeys] = useState<Partial<Record<TabKey, string>>>({});
   const { tickets: allTickets } = useTickets();
   const [selectedTicket, setSelectedTicket] = useState<TicketReportRow | null>(null);
@@ -121,10 +110,6 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
   }, [notifyOpenCode, tickets])
   const [kpis, setKpis] = useState<Array<Record<string, string | number>>>([]);
   const [audits, setAudits] = useState<Array<Record<string, string>>>([]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, filters, tab]);
 
   useEffect(() => {
     getReportCompanies().then(setCompanies);
@@ -175,10 +160,6 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
     }
     return out;
   }, [tickets, search, tab]);
-  const paginatedRows = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return visibleRows.slice(start, start + pageSize);
-  }, [visibleRows, page, pageSize]);
   const visibleInternalRows = useMemo(() => {
     if (tab !== "tickets") return new Set<number>();
     const q = search.trim().toLowerCase();
@@ -199,7 +180,6 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
       : tab === "kpi"
         ? KPI_HEADERS
         : SERIAL_NUMBER_HEADERS;
-  const displayHeaders: string[] = ["No", ...activeHeaders];
   const activeIndexes: number[] =
     tab === "tickets"
       ? TICKET_REPORT_TABLE_INDEXES
@@ -411,77 +391,27 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
                   </div>
                 </div>
 
-                {loading ? (
-                  <div className="space-y-2 py-6">
-                    {Array.from({ length: 6 }).map((_, i) => (
-                      <Skeleton key={i} className="h-8 w-full" />
-                    ))}
-                  </div>
-                ) : visibleRows.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-8 text-center">
-                    {search.trim()
-                      ? "Tidak ditemukan hasil untuk pencarian."
-                      : "Tidak ada data untuk filter ini."}
-                  </p>
-                ) : (
-                    <>
-                    <div className="rounded-xl border border-border bg-card overflow-hidden">
-                      <div className="overflow-x-auto">
-                      <div className={tab === "kpi" ? "w-full" : "min-w-[900px]"}>
-                      <Table>
-                          <TableHeader>
-                            <TableRow>
-                              {displayHeaders.map((h) => (
-                                <TableHead
-                                  key={h}
-                                  className="text-[9px] font-mono uppercase tracking-widest text-muted-foreground px-1.5 py-1.5 whitespace-nowrap"
-                                >
-                                  {h}
-                                </TableHead>
-                              ))}
-                            </TableRow>
-                          </TableHeader>
-                        <TableBody className="divide-y divide-border">
-                          {paginatedRows.map((r, i) => (
-                            <TableRow key={i} className={`hover:bg-muted cursor-pointer ${visibleInternalRows.has((page - 1) * pageSize + i) ? "text-yellow-700" : ""}`} onClick={() => { if (tab === 'tickets') { const ticketIndex = visibleTicketIndices[(page - 1) * pageSize + i]; if (ticketIndex !== undefined) setSelectedTicket(tickets[ticketIndex]); setActiveDrawerTab('detail') } }}>
-                              <TableCell
-                                key="no"
-                                className="text-[10px] px-1.5 py-1.5 w-8 text-center"
-                              >
-                                {(page - 1) * pageSize + i + 1}
-                              </TableCell>
-                              {activeIndexes.map((idx, j) => (
-                                <TableCell
-                                  key={j}
-                                  className="text-[10px] px-1.5 py-1.5"
-                                >
-                                  {PRIORITY_COLS[tab].includes(j) ? (
-                                    <ColorBadge type="priority" value={String(r[idx] ?? "-")} />
-                                  ) : STATUS_COLS[tab].includes(j) ? (
-                                    <ColorBadge type="status" value={String(r[idx] ?? "-")} />
-                                  ) : (
-                                    String(r[idx] ?? "-")
-                                  )}
-                                </TableCell>
-                              ))}
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                      </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
-                      <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label="Sebelumnya">
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </Button>
-                      <span className="text-xs text-muted-foreground">{page} / {Math.max(1, Math.ceil(visibleRows.length / pageSize))}</span>
-                      <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(Math.max(1, Math.ceil(visibleRows.length / pageSize)), p + 1))} disabled={page >= Math.max(1, Math.ceil(visibleRows.length / pageSize))} aria-label="Berikutnya">
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                    </>
-                )}
+                <ReportTable
+                  key={`${tab}-${search}`}
+                  rows={visibleRows}
+                  headers={activeHeaders}
+                  indexes={activeIndexes}
+                  priorityCols={PRIORITY_COLS[tab]}
+                  statusCols={STATUS_COLS[tab]}
+                  internalRows={visibleInternalRows}
+                  loading={loading}
+                  fluid={tab === "kpi"}
+                  onRowClick={
+                    tab === "tickets"
+                      ? (i) => {
+                          const ti = visibleTicketIndices[i];
+                          if (ti !== undefined) setSelectedTicket(tickets[ti]);
+                          setActiveDrawerTab("detail");
+                        }
+                      : undefined
+                  }
+                  emptyText={search.trim() ? "Tidak ditemukan hasil untuk pencarian." : "Tidak ada data untuk filter ini."}
+                />
               </CardContent>
             </Card>
           </TabsContent>
@@ -501,6 +431,7 @@ export function AdminReports({ helpdesk = false }: { helpdesk?: boolean } = {}) 
             status={status}
             priority={live?.priority || selectedTicket.priority}
             createdAt={live?.createdAt || ''}
+            complaintAt={parseDescription(live?.description).waktuKeluhan}
             activeTab={activeDrawerTab}
             onTabChange={setActiveDrawerTab}
             activities={live?.activities}

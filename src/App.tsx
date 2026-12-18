@@ -33,18 +33,16 @@ import CustomerTicketDetail from './pages/Customer/CustomerTicketDetail'
 import ExecutiveDashboard from './pages/Executive/ExecutiveDashboard'
 import ExecutiveInbox from './pages/Executive/ExecutiveInbox'
 import ExecutiveReport from './pages/Executive/ExecutiveReport'
+import Arsip from './pages/Arsip'
 import Profile from './pages/Profile'
+import PageSkeleton from './components/PageSkeleton'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-muted">
-        <p className="text-muted-foreground font-medium">Memeriksa sesi login...</p>
-      </div>
-    )
+    return <PageSkeleton />
   }
 
   if (!isAuthenticated) {
@@ -73,11 +71,7 @@ function RoleGate({ roles, children }: { roles: string[]; children: React.ReactN
   if (!user) return null
   if (switching) {
     if (manualSwitching) return null
-    return (
-      <div className="flex h-screen items-center justify-center bg-muted">
-        <div className="h-12 w-12 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" role="status" aria-label="Memuat" />
-      </div>
-    )
+    return <PageSkeleton />
   }
   if (canAccess) return <>{children}</>
   if (user.role === 'admin') return <Navigate to="/admin" replace />
@@ -155,15 +149,7 @@ function AppRoutes() {
   }
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-muted">
-        <div
-          className="h-12 w-12 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin"
-          role="status"
-          aria-label="Memuat"
-        />
-      </div>
-    )
+    return <PageSkeleton />
   }
 
   const AppLayout = isMobile ? MobileLayout : MainLayout
@@ -224,6 +210,8 @@ function AppRoutes() {
         <Route path="/executive" element={<RoleGate roles={['executive']}><ExecutiveDashboard /></RoleGate>} />
         <Route path="/executive/inbox" element={<RoleGate roles={['executive']}><ExecutiveInbox /></RoleGate>} />
         <Route path="/executive/reports" element={<RoleGate roles={['executive']}><ExecutiveReport /></RoleGate>} />
+
+        <Route path="/arsip" element={<RoleGate roles={['helpdesk', 'admin', 'executive']}><Arsip /></RoleGate>} />
 
         <Route path="/profile" element={<Profile />} />
       </Route>

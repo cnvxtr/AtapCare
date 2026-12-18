@@ -4,7 +4,7 @@ import { useTickets, type Ticket } from '../../context/TicketContext'
 import { notifyTicketCode } from '../../services/notifications'
 import { Search, AlertTriangle, Table, LayoutGrid, User, Filter, Clock } from 'lucide-react'
 import { Badge, STATUS_COLORS } from '../../components/Badge'
-import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, TicketCatalogCards } from '../../components/TicketDrawer'
+import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, TicketCatalogCards, parseDescription } from '../../components/TicketDrawer'
 import MultiSelectFilter, { toggleFilter } from '../../components/MultiSelectFilter'
 import { getPendingAlarm } from '../../lib/pendingAlarm'
 import { SEGMENTS } from '../../lib/constants'
@@ -217,6 +217,7 @@ export default function ExecutiveInbox() {
                     status={liveTicket.status}
                     priority={liveTicket.priority}
                     createdAt={liveTicket.createdAt}
+                    complaintAt={parseDescription(liveTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={liveTicket.activities}

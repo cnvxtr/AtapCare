@@ -490,6 +490,7 @@ export default function PMCommandCenter() {
                     status={selectedTicket.status}
                     priority={selectedTicket.priority}
                     createdAt={selectedTicket.createdAt}
+                    complaintAt={parseDescription(selectedTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={selectedTicket.activities}
@@ -522,7 +523,7 @@ export default function PMCommandCenter() {
                                     </div>
                                 </div>
                             )}
-                            {selectedTicket.status === 'UNASSIGNED' && (
+                            {['UNASSIGNED', 'PENDING'].includes(selectedTicket.status) && (
                                 <button onClick={() => setShowAssignModal(true)} className="w-full flex items-center justify-center gap-2 py-2.5 bg-foreground text-primary-foreground rounded-[3px] font-bold">
                                     <User className="w-4 h-4" /> Tugaskan Teknisi
                                 </button>

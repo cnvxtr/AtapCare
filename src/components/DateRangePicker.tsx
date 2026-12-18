@@ -23,11 +23,17 @@ export default function DateRangePicker({
   to,
   onChange,
   className,
+  min,
+  max,
 }: {
   from?: string;
   to?: string;
   onChange: (from?: string, to?: string) => void;
   className?: string;
+  /** Batas bawah tanggal yang boleh dipilih (ISO `YYYY-MM-DD`). */
+  min?: string;
+  /** Batas atas tanggal yang boleh dipilih (ISO `YYYY-MM-DD`). */
+  max?: string;
 }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
@@ -81,6 +87,9 @@ export default function DateRangePicker({
               className="p-2"
               value={value}
               onChange={apply}
+              minValue={toCalendarDate(min)}
+              maxValue={toCalendarDate(max)}
+              defaultFocusedValue={toCalendarDate(from) ?? toCalendarDate(min)}
             />
 
             {(from || to) && (

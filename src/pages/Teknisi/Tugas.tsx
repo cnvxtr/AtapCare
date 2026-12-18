@@ -14,7 +14,7 @@ import { Badge } from '../../components/Badge'
 import { Combobox } from '../../components/ui/combobox'
 import CameraFileUpload from '../../components/CameraFileUpload'
 import ReviewConfirm, { type ReviewRow } from '../../components/ReviewConfirm'
-import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, getAssignmentInfo, isScheduleOvertime, formatJadwal } from '../../components/TicketDrawer'
+import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, getAssignmentInfo, isScheduleOvertime, formatJadwal, parseDescription } from '../../components/TicketDrawer'
 import { uploadAttachment } from '../../services/photoService'
 import { recordGps, requestBackup, requestPending, setTicketCatalog } from '../../services/ticketService'
 import { problemCategoriesApi, rootCausesApi } from '../../services/master-data'
@@ -372,6 +372,7 @@ export default function TugasTeknisi() {
                     status={selectedTicket.status}
                     priority={selectedTicket.priority}
                     createdAt={selectedTicket.createdAt}
+                    complaintAt={parseDescription(selectedTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={selectedTicket.activities}

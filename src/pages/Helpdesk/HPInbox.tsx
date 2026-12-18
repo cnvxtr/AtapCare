@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTickets, type Ticket, type Priority, type TicketStatus } from '../../context/TicketContext'
-import { Plus, Filter, X, Search, Send, AlertTriangle, CheckCircle2, Table, LayoutGrid, User, Headset, MapPin, Info, FileText, Clock } from 'lucide-react'
+import { Plus, Filter, X, Search, Send, AlertTriangle, CheckCircle2, Table, LayoutGrid, User, Headset, MapPin, Info, FileText, Clock, CalendarClock, Pause } from 'lucide-react'
 import { Badge, STATUS_COLORS } from '../../components/Badge'
 import TicketDrawer, { TicketTimeline, TicketDescription, AssignmentCard, TicketCatalogCards, parseDescription } from '../../components/TicketDrawer'
+import SchedulePicker from '../../components/SchedulePicker'
 import { waMeLink } from '../../services/wa'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select'
 import { Combobox } from '../../components/ui/combobox'
@@ -101,7 +102,13 @@ export default function HPInbox() {
     const [createStep, setCreateStep] = useState<'form' | 'review' | 'remote' | 'path'>('form')
     const [submitting, setSubmitting] = useState(false)
     const [newTicketId, setNewTicketId] = useState<string | null>(null)
-    const [formErrors, setFormErrors] = useState<{ reporterName?: string; noWaPelapor?: string; site?: string; unit?: string; description?: string; priority?: string; photos?: string }>({})
+    const [complaintDate, setComplaintDate] = useState('')
+    const [complaintTime, setComplaintTime] = useState('')
+    const [showComplaintPicker, setShowComplaintPicker] = useState(false)
+    const [showPendingModal, setShowPendingModal] = useState(false)
+    const [pendingReason, setPendingReason] = useState('')
+    const [pendingError, setPendingError] = useState('')
+    const [formErrors, setFormErrors] = useState<{ reporterName?: string; noWaPelapor?: string; site?: string; unit?: string; description?: string; priority?: string; photos?: string; complaint?: string }>({})
     const [remoteCreateErrors, setRemoteCreateErrors] = useState<{ result?: string; duration?: string }>({})
 
     useEffect(() => {
@@ -143,10 +150,11 @@ export default function HPInbox() {
         if (submitting) return null
         setSubmitting(true)
         const catatan = [extraDetail, formData.catatanInternal].filter(Boolean).join('\n') || undefined
+        const waktuKeluhan = complaintDate && complaintTime ? `Waktu Keluhan: ${complaintDate} ${complaintTime}\n` : ''
         const created = await addTicket({
             reporterName: formData.reporterName, company: mdCustomers.find(c => c.id === formData.company)?.name || 'Internal', site: formData.site, unit: formData.unit,
             priority: (formData.priority || undefined) as Priority | undefined,
-            description: `Jabatan: ${formData.jabatan}\nWA Pelapor: +62${formData.noWaPelapor}\n\n${formData.description}`,
+            description: `${waktuKeluhan}Jabatan: ${formData.jabatan}\nWA Pelapor: +62${formData.noWaPelapor}\n\n${formData.description}`,
             photoUrl: undefined, initialStatus,
             catatanInternal: catatan,
             photos,
@@ -156,13 +164,14 @@ export default function HPInbox() {
     }
 
     const validateForm = (): boolean => {
-        const errs: { reporterName?: string; noWaPelapor?: string; site?: string; unit?: string; description?: string; photos?: string } = {}
+        const errs: { reporterName?: string; noWaPelapor?: string; site?: string; unit?: string; description?: string; photos?: string; complaint?: string } = {}
         if (!formData.reporterName.trim()) errs.reporterName = 'Mohon isi Nama Pelapor'
         if (!/^\d{8,12}$/.test(formData.noWaPelapor)) errs.noWaPelapor = 'No WhatsApp tidak valid.'
         if (!formData.site) errs.site = 'Mohon pilih Site'
         if (!formData.unit) errs.unit = 'Mohon pilih Unit / Perangkat'
         if (!formData.description.trim()) errs.description = 'Mohon isi Deskripsi Kendala'
         if (photos.length === 0) errs.photos = 'Foto & File wajib diunggah.'
+        if (!!complaintDate !== !!complaintTime) errs.complaint = 'Lengkapi tanggal & jam keluhan.'
         setFormErrors(errs)
         return Object.keys(errs).length === 0
     }
@@ -215,13 +224,26 @@ export default function HPInbox() {
     const closeCreateModal = () => {
         setIsModalOpen(false); setCreateStep('form'); setSubmitting(false); setNewTicketId(null)
         setRemoteMedia('WA'); setRemoteNotes(''); setRemoteDuration(''); setRemoteResult('')
-        setFormErrors({}); setRemoteCreateErrors({})
+        setFormErrors({}); setRemoteCreateErrors({}); setShowComplaintPicker(false)
+        setShowPendingModal(false); setPendingReason(''); setPendingError('')
         resetForm()
     }
 
     const handleSaveNew = async () => {
         if (!validateForm()) return
         if (await doAddTicket('NEW')) closeCreateModal()
+    }
+
+    const handlePendingClick = () => {
+        if (!validateForm()) return
+        setPendingReason(''); setPendingError('')
+        setShowPendingModal(true)
+    }
+
+    const handleSavePending = async () => {
+        if (!pendingReason.trim()) { setPendingError('Mohon isi alasan pending'); return }
+        setPendingError('')
+        if (await doAddTicket('PENDING', `Alasan Pending: ${pendingReason.trim()}`)) closeCreateModal()
     }
 
     const handleEskalasiClick = () => {
@@ -278,6 +300,8 @@ export default function HPInbox() {
             catatanInternal: ''
         })
         setPhotos([])
+        setComplaintDate('')
+        setComplaintTime('')
     }
 
     const handleCompanyChange = (customerId: string) => {
@@ -303,6 +327,10 @@ export default function HPInbox() {
     const companyOptions = mdCustomers.map(c => ({ value: c.id, label: c.name }))
     const siteOptions = customerSites.map(s => ({ value: s.name, label: s.name }))
     const unitOptions = siteUnits.map(u => ({ value: u.name, label: u.name }))
+
+    const complaintLabel = complaintDate && complaintTime
+        ? `${new Date(`${complaintDate}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${complaintTime}`
+        : ''
 
     const handleVoid = () => {
         if (!voidReason.trim()) { setVoidError('Mohon isi alasan pembatalan'); return }
@@ -604,6 +632,7 @@ export default function HPInbox() {
                     status={liveTicket.status}
                     priority={liveTicket.priority}
                     createdAt={liveTicket.createdAt}
+                    complaintAt={parseDescription(liveTicket.description).waktuKeluhan}
                     activeTab={activeDrawerTab}
                     onTabChange={setActiveDrawerTab}
                     activities={liveTicket.activities}
@@ -853,6 +882,44 @@ export default function HPInbox() {
                 </div>
             ), document.body)}
 
+            {showComplaintPicker && createPortal((
+                <div className="fixed inset-0 bg-black/80 z-[140] flex items-center justify-center p-4 fade-in" onClick={() => setShowComplaintPicker(false)}>
+                    <div className="bg-card w-[640px] max-w-full rounded-lg border-2 border-border p-6 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-start justify-between gap-4 mb-4">
+                            <h3 className="text-lg font-bold"><CalendarClock className="w-5 h-5 inline mr-2" /> Waktu Keluhan</h3>
+                            <button onClick={() => setShowComplaintPicker(false)} className="p-2 bg-foreground text-background rounded-[3px] hover:opacity-80 transition-opacity"><X className="w-5 h-5" /></button>
+                        </div>
+                        <SchedulePicker
+                            date={complaintDate}
+                            time={complaintTime}
+                            onDate={d => { setComplaintDate(d); setFormErrors(prev => ({ ...prev, complaint: undefined })) }}
+                            onTime={t => { setComplaintTime(t); setFormErrors(prev => ({ ...prev, complaint: undefined })) }}
+                            onConfirm={() => setShowComplaintPicker(false)}
+                            allowPast
+                        />
+                    </div>
+                </div>
+            ), document.body)}
+
+            {showPendingModal && createPortal((
+                <div className="fixed inset-0 bg-black/80 z-[120] flex items-center justify-center p-4 fade-in">
+                    <div className="bg-card w-full max-w-md rounded-lg border-2 border-border p-6">
+                        <h3 className="text-lg font-bold mb-4 flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-2"><Pause className="w-5 h-5" /> Pending (Dijeda)</span>
+                            <button onClick={() => { setShowPendingModal(false); setPendingError('') }} className="p-2 bg-foreground text-background rounded-[3px] hover:opacity-80 transition-opacity"><X className="w-5 h-5" /></button>
+                        </h3>
+                        <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Alasan Pending (Wajib)</label>
+                        <textarea value={pendingReason} onChange={e => { setPendingReason(e.target.value); setPendingError('') }} rows={3} placeholder="Contoh: menunggu spare part, menunggu konfirmasi pelanggan..." className={`w-full px-3 py-2 border ${pendingError ? 'border-red-500 focus:border-red-500' : 'border-border focus:border-foreground'} rounded resize-none`}></textarea>
+                        <FieldError msg={pendingError} />
+                        <p className="mt-2 text-xs text-muted-foreground">Tiket akan masuk status Dijeda. PM diberi tahu dan bisa menugaskan teknisi saat siap.</p>
+                        <div className="flex gap-3 mt-4">
+                            <button onClick={() => { setShowPendingModal(false); setPendingError('') }} className="flex-1 py-2 bg-muted rounded">Batal</button>
+                            <button onClick={handleSavePending} disabled={submitting} className="flex-1 py-2 bg-amber-600 text-white rounded font-bold disabled:opacity-50">Simpan Pending</button>
+                        </div>
+                    </div>
+                </div>
+            ), document.body)}
+
             {isModalOpen && createPortal((
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 fade-in" onClick={closeCreateModal}
                     onDragOver={(e) => e.preventDefault()}
@@ -968,6 +1035,17 @@ export default function HPInbox() {
                                     <section className="rounded-xl border border-border bg-muted/40 p-4 space-y-4">
                                         <h4 className="flex items-center gap-2 text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground"><FileText className="w-3.5 h-3.5" /> Keluhan</h4>
                                         <div>
+                                            <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Waktu Keluhan (Opsional)</label>
+                                            <button type="button" onClick={() => setShowComplaintPicker(true)} className={`w-full px-3 py-2 border ${formErrors.complaint ? 'border-red-500' : 'border-border focus:border-foreground'} rounded-[3px] text-sm flex items-center justify-between gap-1 outline-none bg-card`}>
+                                                <span className={`truncate ${complaintLabel ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                                    {complaintLabel || 'Pilih Tanggal & Jam'}
+                                                </span>
+                                                <CalendarClock className="w-4 h-4 opacity-50 shrink-0" />
+                                            </button>
+                                            <FieldError msg={formErrors.complaint} />
+                                            <p className="text-[10px] text-muted-foreground mt-1">Isi bila tiket dibuat susulan dari waktu keluhan sebenarnya.</p>
+                                        </div>
+                                        <div>
                                             <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Prioritas</label>
                                             <div className="grid grid-cols-3 gap-2">
                                                  {([['Critical', 'bg-red-600 border-red-600', 'bg-red-600'],
@@ -1019,10 +1097,14 @@ export default function HPInbox() {
                                 </div>
 
                                 <div className="px-5 py-4 border-t border-border bg-card/90 backdrop-blur-xl rounded-b-2xl">
-                                    <div className="grid grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                         <button onClick={handleSaveNew} disabled={submitting} className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-[3px] bg-neutral-600 text-white hover:bg-neutral-700 transition-colors group disabled:opacity-50">
                                             <span className="inline-flex p-2 rounded-full bg-white/20 group-hover:bg-white/30 transition"><CheckCircle2 className="w-4 h-4" /></span>
                                             <span className="text-xs font-bold">Simpan Baru</span>
+                                        </button>
+                                        <button onClick={handlePendingClick} disabled={submitting} className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-[3px] bg-amber-600 text-white hover:bg-amber-700 transition-colors group disabled:opacity-50">
+                                            <span className="inline-flex p-2 rounded-full bg-white/20 group-hover:bg-white/30 transition"><Pause className="w-4 h-4" /></span>
+                                            <span className="text-xs font-bold">Pending</span>
                                         </button>
                                         <button onClick={handleEskalasiClick} disabled={submitting} className="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-[3px] bg-blue-600 text-white hover:bg-blue-700 transition-colors group disabled:opacity-50">
                                             <span className="inline-flex p-2 rounded-full bg-white/20 group-hover:bg-white/30 transition"><Send className="w-4 h-4" /></span>
@@ -1043,6 +1125,7 @@ export default function HPInbox() {
                                     {[
                                         ['Pelapor', formData.reporterName],
                                         ['No WhatsApp', formData.noWaPelapor ? `+62${formData.noWaPelapor}` : '—'],
+                                        ['Waktu Keluhan', complaintLabel || '—'],
                                         ['Perusahaan', selectedCompany?.name || formData.company || '—'],
                                         ['Site / Unit', `${formData.site} - ${formData.unit}`],
                                         ['Prioritas', formData.priority],
